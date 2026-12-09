@@ -8,7 +8,7 @@ from google.adk import Agent, Event, Workflow
 from google.adk.tools import google_search
 from pydantic import BaseModel, Field
 
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-4-hydrogen"
 MAX_REVISIONS = 2
 
 

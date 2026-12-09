@@ -36,7 +36,7 @@ unstructured-client>=0.22.0,<1.0.0
 wikipedia>=1.4.0,<2.0.0
 litellm>=1.104.2,<2.0.0
 evaluate>=0.4.0,<1.0.0
-datasets>=2.20.0,<3.0.0
+datasets>=5.2.0,<6.0.0
 rouge-score>=0.1.2,<2.0.0
 wikipedia-api>=0.15.0,<1.0.0
 

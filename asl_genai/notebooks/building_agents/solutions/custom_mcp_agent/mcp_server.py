@@ -3,13 +3,13 @@
 import csv
 import os
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 # Define the path to the CSV file relative to this script
 CSV_FILE_PATH = os.path.join(os.path.dirname(__file__), "sku_data.csv")
 
-mcp = FastMCP(
+mcp = MCPServer(
     name="Inventory MCP Server",
     instructions="""
     This Server provides inventory related data and helps in
@@ -19,8 +19,6 @@ mcp = FastMCP(
     the items/SKUs.
     Call update_sku_qty(sku_id, quantity, sign) to update the quantity of a specific SKU.
     """,
-    host="0.0.0.0",
-    port=int(os.environ.get("PORT", 4200)),
 )
 
 
@@ -132,4 +130,8 @@ def update_sku_qty(
 
 
 if __name__ == "__main__":
-    mcp.run(transport="sse")
+    mcp.run(
+        transport="sse",
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 4200)),
+    )

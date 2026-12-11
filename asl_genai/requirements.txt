@@ -1,17 +1,16 @@
 # Requirements for asl_genai repository
 
 # Google & Google Cloud Libraries
-google-api-core
-google-cloud-storage
-google-cloud-aiplatform[agent_engines]==1.160.0
-google-cloud-bigquery
-google-cloud-modelarmor
-google-genai==2.11.0
-google-adk[mcp]==2.5.0
-google-auth==2.52.0
-google-cloud-bigquery-storage==2.39.0
-google-cloud-spanner==3.69.0
-opentelemetry-resourcedetector-gcp>=1.12.0a0
+google-adk[gcp,mcp,a2a]==2.15.1
+google-auth[requests]>=2.63.1,<3.0.0
+google-api-core>=2.44.0,<3.0.0
+google-cloud-storage>=3.17.2,<4.0.0
+google-cloud-aiplatform[agent_engines]==2.10.0
+google-cloud-bigquery>=3.47.0,<4.0.0
+google-cloud-modelarmor>=0.7.5,<1.0.0
+google-genai==2.34.0
+google-cloud-bigquery-storage>=2.43.0,<3.0.0
+google-cloud-spanner>=3.71.0,<4.0.0
 
 # Langchain dependencies
 langchain==1.3.11
@@ -28,32 +27,32 @@ langchain-docling==2.0.0
 langchain-google-spanner==0.10.0
 
 # Utilities
-pyyaml==6.0.2
-pydantic==2.12.5
-pypdf==4.3.1
-faiss-cpu==1.13.2
-unstructured==0.14.4
-unstructured-client==0.22.0
-wikipedia==1.4.0
-litellm==1.92.0
-evaluate==0.4.0
-datasets>=2.20.0
-rouge-score==0.1.2
-wikipedia-api==0.15.0
+pyyaml>=6.0.3,<7.0.0
+pydantic>=2.14.4,<3.0.0
+pypdf>=7.1.1,<8.0.0
+faiss-cpu>=1.16.0,<2.0.0
+unstructured>=0.27.38,<1.0.0
+unstructured-client>=0.47.0,<1.0.0
+litellm>=1.111.0,<2.0.0
+evaluate>=0.4.6,<1.0.0
+datasets>=5.2.0,<6.0.0
+rouge-score>=0.1.2,<2.0.0
+wikipedia>=1.4.0,<2.0.0
+wikipedia-api>=0.16.0,<1.0.0
 
 setuptools<82
-nbformat>=4.2.0
-build==1.5.0
-ipykernel
-ipywidgets
-db-dtypes
-fire
-fastapi
-scipy
-pillow
-plotly
-matplotlib
-seaborn
-scikit-learn
-fsspec
-gcsfs
+nbformat>=5.11.1,<6.0.0
+build>=1.5.0,<2.0.0
+ipykernel>=7.4.0,<8.0.0
+ipywidgets>=8.1.9,<9.0.0
+db-dtypes>=1.9.0,<2.0.0
+fire>=0.7.1,<1.0.0
+fastapi>=0.165.0,<1.0.0
+scipy>=1.18.1,<2.0.0
+pillow>=13.0.0,<14.0.0
+plotly>=7.2.0,<8.0.0
+matplotlib>=3.11.2,<4.0.0
+seaborn>=0.13.2,<1.0.0
+scikit-learn>=1.9.1,<2.0.0
+fsspec>=2026.9.0
+gcsfs>=2026.10.1

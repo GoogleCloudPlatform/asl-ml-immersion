@@ -52,7 +52,7 @@ root_agent = LlmAgent(
     ),
     tools=[
         McpToolset(
-            connection_params=SseServerParams(url=MCP_SERVER_URL),
+            connection_params=SseServerParams(url=MCP_SERVER_URL, timeout=30.0),
         )
     ],
 )

@@ -7,7 +7,6 @@ import httpx
 from google.adk.agents import LlmAgent
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent
 from google.adk.models.google_llm import Gemini
-from google.adk.tools import AgentTool
 from google.auth import default
 from google.auth.transport.requests import Request as AuthRequest
 
@@ -51,6 +50,8 @@ inventory_remote_agent = RemoteA2aAgent(
     name="inventory_assistant",
     agent_card=INVENTORY_AGENT_CARD_URL,
     httpx_client=get_gcp_httpx_client(),
+    mode="task",
+    use_legacy=False,
 )
 
 
@@ -69,5 +70,6 @@ root_agent = LlmAgent(
         "or updating item quantities, delegate to the inventory_assistant.\n\n"
         "Be conversational, helpful, and concise."
     ),
-    tools=[get_store_info, AgentTool(inventory_remote_agent)],
+    tools=[get_store_info],
+    sub_agents=[inventory_remote_agent],
 )

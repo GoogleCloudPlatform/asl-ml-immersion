@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Google ADK agent that emits A2UI 1.0 surfaces for Streamlit."""
+"""Google ADK multi-turn schedule & clinic concierge with A2UI templates."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ import json
 import os
 import threading
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import google.auth
@@ -28,6 +29,7 @@ from a2ui.agent import (
     A2uiPart,
     CatalogConfig,
     ErrorPart,
+    MacroExpander,
     TextPart,
     read_renderer_capabilities,
     to_message_dicts,
@@ -37,6 +39,12 @@ from google.adk.agents import LlmAgent
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.runners import InMemoryRunner
 from google.genai import types
+from templates import (  # pylint: disable=import-error
+    AppointmentPassCard,
+    CalendarEventRow,
+    OpenSlotsCard,
+    SlotBookingCard,
+)
 
 if not os.environ.get("GOOGLE_CLOUD_PROJECT"):
     _, _project_id = google.auth.default()
@@ -48,23 +56,77 @@ os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
 
-TASK = """You are a UI-writing assistant inside a Streamlit chat app.
-Answer by building clean, compact user interfaces with A2UI (cards, forms,
-lists, or status panels). Keep every surface compact with a Card or Column as
-the root.
+_CLINIC_DIRECTORY: dict[str, dict[str, Any]] = {
+    "dental": {
+        "specialty": "Dental Checkup",
+        "provider": "Dr. Maya Chen",
+        "location": "Suite 402, Downtown Clinic",
+        "slots": ["09:30 AM", "11:00 AM", "02:30 PM"],
+        "prep": "Arrive 10 minutes early and bring photo ID + insurance card.",
+    },
+    "dermatology": {
+        "specialty": "Dermatology",
+        "provider": "Dr. Liam Patel",
+        "location": "Suite 310, Downtown Clinic",
+        "slots": ["10:15 AM", "01:00 PM", "03:45 PM"],
+        "prep": "Avoid applying topical creams on the morning of your visit.",
+    },
+    "general": {
+        "specialty": "General Practice",
+        "provider": "Dr. Sofia Alvarez",
+        "location": "Suite 205, Downtown Clinic",
+        "slots": ["09:00 AM", "11:30 AM", "04:00 PM"],
+        "prep": "Bring your current medication list if applicable.",
+    },
+}
 
-Rules:
-- Each user message starts with "New surface id: <id>". Use that exact id as
-  surface("<id>") when creating the surface for that turn.
-- Never recreate an existing surface id. To update an existing surface after
-  a user action, output surface("<its id>", update=true) and reassign only the
-  components that change, reusing their variable names.
-- Every interactive form must include a Button whose action is an Event that
-  carries the form field values in its context. When the user submits, update
-  the same surface with a confirmation view showing the submitted values.
-- Do not add validation checks (`?required` or `?` check modifiers) on fields.
-- Prefer Text components over Icon components so surfaces do not depend on
-  external icon fonts.
+TASK = """You are a Personal Google Calendar & Clinic Appointment Concierge.
+Always call tools to read or mutate schedule/booking state, and render compact,
+polished A2UI 1.0 templates using `Tabs` and the registered `@macro` widgets:
+
+1. **Schedule & Availability Queries** (e.g. "What's on my schedule tomorrow?"
+   or "Show my updated calendar"):
+   - Always call `get_calendar_events` (and `list_available_slots` if open slots
+     are also requested).
+   - Render a unified Google Calendar day sheet inside a `Card(Column([
+     Row(justify="spaceBetween", children=[Text("**Tuesday, Dec 22, 2026**"),
+     Text("Google Calendar", variant="caption")]), Divider(),
+     ...CalendarEventRow widgets separated by Divider()]))`.
+   - When both calendar events AND clinic availability are requested, wrap the
+     day sheet `Card` and an `@OpenSlotsCard(...)` inside `Tabs` using object
+     literals `tabs=[{title: "Schedule · Dec 22", child: ...},
+     {title: "Clinic Openings", child: ...}]`.
+   - Each `@CalendarEventRow` wires `on_yes`, `on_maybe`, and `on_no` to
+     `Event("rsvp_event", {event_id: "...", answer: "Yes"|"Maybe"|"No"})`.
+   - On `@OpenSlotsCard`, wire `on_book_now` to
+     `Event("start_booking", {specialty: "dental", slot: "11:00 AM"})`.
+2. **Booking Requests** (e.g. "I want to book a dental checkup tomorrow"):
+   - Call `list_available_slots` and `get_calendar_events` first so you only
+     highlight conflict-free slots.
+   - Render `@SlotBookingCard(...)` passing plain strings to `slot_options`
+     (e.g. `["11:00 AM", "02:30 PM"]`, never `{label, value}` objects), and
+     bind `/booking/slot`, `/booking/name`, `/booking/notes`, and `/booking/cal`
+     (default `true`; preselect the requested slot in `/booking/slot`).
+   - Wire `on_confirm` to `Event("confirm_booking", {specialty: "...",
+     date: "...", time_slot: $/booking/slot, patient_name: $/booking/name,
+     notes: $/booking/notes, add_to_calendar: $/booking/cal})`.
+3. **Interactive User Actions** (`rsvp_event`, `start_booking`,
+   `confirm_booking`, `reschedule`):
+   - On `rsvp_event`: call `rsvp_calendar_event(event_id, answer)` and emit
+     `surface("<id>", update=true)` with the updated event status.
+   - On `start_booking` or `reschedule`: call `list_available_slots` and emit
+     `surface("<id>", update=true)` showing `@SlotBookingCard(...)`.
+   - On `confirm_booking`: call `book_appointment(...)` and emit
+     `surface("<id>", update=true)` replacing the booking form with
+     `@AppointmentPassCard(...)`!
+
+Formatting rules:
+- Use the exact `surface("<id>")` given in the user message, never recreate an
+  existing surface id, and never add `?required` checks or `Icon` components.
+- Keep plain text clean (never wrap caption labels in markdown asterisks).
+- Keep any conversational prose outside `<a2ui>` to 1 short sentence — let the
+  A2UI widget present the full schedule, slots, and booking details without
+  repeating bullet lists in prose.
 """
 
 
@@ -76,29 +138,73 @@ class Turn:
     text: str = ""
     surface_id: str | None = None
     log: list[dict[str, Any]] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
+    note_text: str = ""
     errors: list[str] = field(default_factory=list)
 
 
 class ChatAgent:
-    """Thread-backed ADK runner translating prompts and UI events into A2UI."""
+    """Thread-backed ADK concierge emitting multi-template A2UI surfaces."""
 
     def __init__(self, capabilities: dict[str, Any]) -> None:
+        self.events: list[dict[str, Any]] = [
+            {
+                "event_id": "evt_standup",
+                "title": "Product Standup",
+                "date": "2026-12-22",
+                "sort_key": "09:00",
+                "time_range": "9:00 - 9:30 AM",
+                "location": "Room 4A · Google Meet",
+                "guests": "3 guests · 2 yes, 1 awaiting",
+                "rsvp_status": "Needs RSVP",
+            },
+            {
+                "event_id": "evt_design",
+                "title": "Design System Sync",
+                "date": "2026-12-22",
+                "sort_key": "13:00",
+                "time_range": "1:00 - 2:00 PM",
+                "location": "Google Meet",
+                "guests": "4 guests · 4 yes",
+                "rsvp_status": "Going: Yes",
+            },
+        ]
+        self.bookings: list[dict[str, Any]] = []
+
         caps = read_renderer_capabilities(
             {"a2uiRendererCapabilities": capabilities}
         )
-        generator = A2uiGenerator([CatalogConfig(catalog=BasicCatalog("1.0"))])
+        base_catalog = BasicCatalog("1.0")
+        self.expander = MacroExpander(
+            [
+                CalendarEventRow,
+                OpenSlotsCard,
+                SlotBookingCard,
+                AppointmentPassCard,
+            ],
+            base_catalogs=[base_catalog],
+        )
+        inference_catalog = self.expander.transform_to_inference_catalog(
+            base_catalog
+        )
+        generator = A2uiGenerator([CatalogConfig(catalog=inference_catalog)])
         self.processor = generator.create_processor(caps)
         self.state = self.processor.create_state()
 
         instruction = f"{TASK}\n\n{self.processor.prompt_snippet}"
         self.agent = LlmAgent(
-            name="a2ui_streamlit_agent",
+            name="calendar_clinic_concierge",
             model=MODEL,
             instruction=lambda _ctx: instruction,
+            tools=[
+                self._get_calendar_events,
+                self._rsvp_calendar_event,
+                self._list_available_slots,
+                self._book_appointment,
+                self._list_appointments,
+            ],
         )
         self.runner = InMemoryRunner(
-            agent=self.agent, app_name="a2ui_streamlit_app"
+            agent=self.agent, app_name="a2ui_calendar_clinic_app"
         )
         self.session_id: str | None = None
         self.turns: list[Turn] = []
@@ -109,8 +215,100 @@ class ChatAgent:
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, daemon=True).start()
 
+    def _get_calendar_events(
+        self, date: str = "2026-12-22"
+    ) -> list[dict[str, Any]]:
+        """Returns Google Calendar events for YYYY-MM-DD in time order."""
+        matching = [ev for ev in self.events if ev["date"] == date]
+        return sorted(matching, key=lambda ev: ev.get("sort_key", "12:00"))
+
+    def _rsvp_calendar_event(
+        self, event_id: str, answer: str
+    ) -> dict[str, Any]:
+        """Updates user RSVP status ('Yes', 'Maybe', or 'No') on an event."""
+        for ev in self.events:
+            if ev["event_id"] == event_id:
+                ev["rsvp_status"] = f"Going: {answer}"
+                return dict(ev)
+        return {"error": f"Event {event_id} not found"}
+
+    def _list_available_slots(
+        self, specialty: str, date: str = "2026-12-22"
+    ) -> dict[str, Any]:
+        """Returns open appointment slots and provider details."""
+        key = specialty.lower()
+        match = next(
+            (val for name, val in _CLINIC_DIRECTORY.items() if name in key),
+            _CLINIC_DIRECTORY["general"],
+        )
+        return {
+            "specialty": match["specialty"],
+            "date": date,
+            "provider": match["provider"],
+            "location": match["location"],
+            "slots": list(match["slots"]),
+            "prep": match["prep"],
+        }
+
+    def _book_appointment(
+        self,
+        patient_name: str,
+        specialty: str,
+        date: str,
+        time_slot: str | list[str],
+        notes: str = "",
+        add_to_calendar: bool = True,
+    ) -> dict[str, Any]:
+        """Books an appointment and optionally adds it to the calendar."""
+        chosen_slot = (
+            time_slot[0]
+            if isinstance(time_slot, list) and time_slot
+            else str(time_slot)
+        )
+        details = self._list_available_slots(specialty, date)
+        conf_id = f"APT-{4821 + len(self.bookings)}"
+        record = {
+            "confirmation_id": conf_id,
+            "patient_name": patient_name or "Alex Rivera",
+            "specialty": details["specialty"],
+            "provider": details["provider"],
+            "location": details["location"],
+            "date": date,
+            "time_slot": chosen_slot,
+            "notes": notes,
+            "prep": details["prep"],
+        }
+        self.bookings.append(record)
+        if add_to_calendar:
+            try:
+                sort_key = datetime.strptime(chosen_slot, "%I:%M %p").strftime(
+                    "%H:%M"
+                )
+            except ValueError:
+                sort_key = "12:00"
+            specialty_name = details["specialty"]
+            provider_name = details["provider"]
+            patient_label = record["patient_name"]
+            self.events.append(
+                {
+                    "event_id": f"evt_{conf_id.lower()}",
+                    "title": f"{specialty_name} · {provider_name}",
+                    "date": date,
+                    "sort_key": sort_key,
+                    "time_range": f"{chosen_slot} (45 min)",
+                    "location": details["location"],
+                    "guests": f"Patient: {patient_label} ({conf_id})",
+                    "rsvp_status": f"Confirmed · {conf_id}",
+                }
+            )
+        return record
+
+    def _list_appointments(self) -> list[dict[str, Any]]:
+        """Lists all confirmed clinic appointments in this session."""
+        return list(self.bookings)
+
     def ask(self, text: str) -> None:
-        """Submits a user prompt and creates a new assistant surface turn."""
+        """Submits a natural user message and creates a new assistant turn."""
         self._counter += 1
         surface_id = f"turn-{self._counter}"
         self.turns.append(Turn(role="user", text=text))
@@ -119,22 +317,23 @@ class ChatAgent:
         self._start(f"New surface id: {surface_id}\n{text}", reply)
 
     def act(self, event: dict[str, Any]) -> None:
-        """Routes a renderer action event back to the agent."""
+        """Routes a renderer action payload back to the ADK concierge."""
         surface = (event.get("action") or {}).get("surfaceId")
         target = self._owner.get(surface) or next(
             turn for turn in reversed(self.turns) if turn.role == "assistant"
         )
         prompt = (
-            f"The renderer sent this A2UI action from surface `{surface}`:\n"
+            f"The user interacted with surface `{surface}`:\n"
             f"{json.dumps(event)}\n"
-            f'Surface `{surface}` already exists: output surface("{surface}", '
-            "update=true) and update the existing components to confirm the "
-            "submitted values. Do not create the surface again."
+            "Handle the action with the appropriate tool, then output "
+            f'surface("{surface}", update=true) to update this surface in '
+            "place. Do not create the surface again."
         )
         self._start(prompt, target)
 
     def _start(self, prompt: str, target: Turn) -> None:
         self.busy = True
+        target.note_text = ""
         asyncio.run_coroutine_threadsafe(self._run(prompt, target), self._loop)
 
     # pylint: disable=broad-exception-caught
@@ -142,7 +341,7 @@ class ChatAgent:
         try:
             if self.session_id is None:
                 session = await self.runner.session_service.create_session(
-                    app_name="a2ui_streamlit_app", user_id="user"
+                    app_name="a2ui_calendar_clinic_app", user_id="patient"
                 )
                 self.session_id = session.id
 
@@ -174,7 +373,7 @@ class ChatAgent:
         )
         saw_partial = False
         async for event in self.runner.run_async(
-            user_id="user",
+            user_id="patient",
             session_id=self.session_id,
             new_message=types.Content(
                 role="user", parts=[types.Part(text=prompt)]
@@ -190,6 +389,7 @@ class ChatAgent:
             if event.partial:
                 saw_partial = True
             elif saw_partial:
+                saw_partial = False
                 continue
             self._apply(stream.feed(chunk), target)
         self._apply(stream.close(), target)
@@ -197,7 +397,8 @@ class ChatAgent:
     def _apply(self, parts: list[Any], target: Turn) -> None:
         for part in parts:
             if isinstance(part, A2uiPart):
-                for message in to_message_dicts(part.a2ui):
+                transport = self.expander.transform_to_transport(part.a2ui)
+                for message in to_message_dicts(transport):
                     body = next(
                         (
                             value
@@ -218,7 +419,6 @@ class ChatAgent:
                     )
                     owner.log.append(message)
             elif isinstance(part, TextPart):
-                if part.text.strip():
-                    target.notes.append(part.text.strip())
+                target.note_text += part.text
             elif isinstance(part, ErrorPart):
                 target.errors.append(f"Rejected A2UI block: {part.error}"[:400])

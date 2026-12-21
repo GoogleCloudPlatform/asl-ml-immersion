@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Streamlit chat UI rendering A2UI 1.0 surfaces from a Google ADK agent."""
+"""Streamlit chat UI showing multi-turn Google-Calendar-style A2UI widgets."""
 
 from __future__ import annotations
 
@@ -21,27 +21,35 @@ import streamlit as st
 from agent import MODEL, ChatAgent  # pylint: disable=import-error
 from streamlit_a2ui import a2ui_surface, renderer_capabilities
 
-st.set_page_config(page_title="A2UI + Streamlit", page_icon=":speech_balloon:")
-st.title("A2UI 1.0 + Streamlit Chat")
-st.caption(f"`{MODEL}` · Google ADK · `a2ui-agent-sdk` · `streamlit-a2ui`")
+st.set_page_config(
+    page_title="Schedule & Clinic Concierge · A2UI",
+    page_icon=":calendar:",
+)
+st.title("Schedule & Clinic Concierge")
+st.caption(
+    f"Powered by `{MODEL}` · Google ADK · `a2ui-agent-sdk` · `streamlit-a2ui`"
+)
 
 if "agent" not in st.session_state:
     st.session_state["agent"] = ChatAgent(renderer_capabilities())
 agent: ChatAgent = st.session_state["agent"]
 
 if prompt := st.chat_input(
-    'Ask for a card or form (e.g. "Create a table booking form for 2 guests")'
+    'Try: "What\'s on my schedule tomorrow?" or "Book a dental checkup"'
 ):
     agent.ask(prompt)
 
 
 @st.fragment(run_every=0.5)
 def render_conversation() -> None:
-    """Polls agent turns and renders each A2UI surface interactively."""
+    """Polls concierge turns and renders interactive A2UI 1.0 surfaces."""
     if not agent.turns:
         st.info(
-            'Try: "Show a status card for Checkout API (SEV-2)" or '
-            '"Create a form to book a table for two".'
+            "Try a multi-turn journey:\n"
+            "1. \"What's on my schedule tomorrow and when am I free for a "
+            'dental checkup?"\n'
+            '2. "I want to book the 11:00 AM dental checkup tomorrow."\n'
+            '3. "Show my updated calendar for tomorrow."'
         )
 
     for turn in list(agent.turns):
@@ -59,10 +67,10 @@ def render_conversation() -> None:
                 with st.expander("Inspect A2UI JSON payload", expanded=False):
                     st.code(json.dumps(log, indent=2), language="json")
             elif not turn.errors:
-                st.caption("Generating A2UI surface...")
+                st.caption("Checking calendar & availability...")
 
-            for note in turn.notes:
-                st.write(note)
+            if turn.note_text.strip():
+                st.markdown(turn.note_text.strip())
             for error in turn.errors:
                 st.error(error)
 

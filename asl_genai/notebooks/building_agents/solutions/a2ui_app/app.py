@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Streamlit chat UI showing multi-turn Google-Calendar-style A2UI widgets."""
+"""Streamlit chat UI pairing A2UI 1.0 surfaces with interactive Plotly."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ import json
 import streamlit as st
 from agent import MODEL, ChatAgent  # pylint: disable=import-error
 from streamlit_a2ui import a2ui_surface, renderer_capabilities
+from templates import BuildWeeklyPlotlyFigure  # pylint: disable=import-error
 
 st.set_page_config(
     page_title="Schedule & Clinic Concierge · A2UI",
@@ -42,14 +43,15 @@ if prompt := st.chat_input(
 
 @st.fragment(run_every=0.5)
 def render_conversation() -> None:
-    """Polls concierge turns and renders interactive A2UI 1.0 surfaces."""
+    """Polls concierge turns and renders A2UI surfaces plus Plotly charts."""
     if not agent.turns:
         st.info(
             "Try a multi-turn journey:\n"
             "1. \"What's on my schedule tomorrow and when am I free for a "
             'dental checkup?"\n'
             '2. "I want to book the 11:00 AM dental checkup tomorrow."\n'
-            '3. "Show my updated calendar for tomorrow."'
+            '3. "Show my updated schedule for tomorrow."\n'
+            '4. "How busy is my week, and how much focus time do I have left?"'
         )
 
     for turn in list(agent.turns):
@@ -59,6 +61,15 @@ def render_conversation() -> None:
             continue
 
         with st.chat_message("assistant"):
+            if turn.chart_spec:
+                chart_view = turn.chart_spec["chart_view"]
+                with st.container(border=True):
+                    st.plotly_chart(
+                        BuildWeeklyPlotlyFigure(**turn.chart_spec),
+                        width="stretch",
+                        config={"displayModeBar": False},
+                        key=f"plotly-{turn.surface_id}-{chart_view}",
+                    )
             log = list(turn.log)
             if log:
                 event = a2ui_surface(log, key=f"surface-{turn.surface_id}")

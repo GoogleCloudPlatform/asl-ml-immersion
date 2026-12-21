@@ -43,6 +43,7 @@ from templates import (  # pylint: disable=import-error
     AppointmentPassCard,
     CalendarEventRow,
     OpenSlotsCard,
+    ScheduleInsightsCard,
     SlotBookingCard,
 )
 
@@ -88,9 +89,9 @@ polished A2UI 1.0 templates using `Tabs` and the registered `@macro` widgets:
    or "Show my updated calendar"):
    - Always call `get_calendar_events` (and `list_available_slots` if open slots
      are also requested).
-   - Render a unified Google Calendar day sheet inside a `Card(Column([
+   - Render a unified schedule day sheet inside a `Card(Column([
      Row(justify="spaceBetween", children=[Text("**Tuesday, Dec 22, 2026**"),
-     Text("Google Calendar", variant="caption")]), Divider(),
+     Text("Sample Schedule (Demo)", variant="caption")]), Divider(),
      ...CalendarEventRow widgets separated by Divider()]))`.
    - When both calendar events AND clinic availability are requested, wrap the
      day sheet `Card` and an `@OpenSlotsCard(...)` inside `Tabs` using object
@@ -110,8 +111,19 @@ polished A2UI 1.0 templates using `Tabs` and the registered `@macro` widgets:
    - Wire `on_confirm` to `Event("confirm_booking", {specialty: "...",
      date: "...", time_slot: $/booking/slot, patient_name: $/booking/name,
      notes: $/booking/notes, add_to_calendar: $/booking/cal})`.
-3. **Interactive User Actions** (`rsvp_event`, `start_booking`,
-   `confirm_booking`, `reschedule`):
+3. **Weekly Time & Focus Graph** (e.g. "How busy is my week?" or
+   "Show a chart of my focus hours vs meetings"):
+   - Always call `get_weekly_time_breakdown(view)` first (this prepares the
+     companion interactive Plotly figure automatically).
+   - Render `@ScheduleInsightsCard(...)` using `title`, `subtitle`, `kpi_badge`,
+     `chart_view`, and `summary_line` from the tool result.
+   - Wire `on_switch_view` to
+     `Event("toggle_insights_view", {view: next_view})` (`"category"` when
+     currently `"daily"`, or `"daily"` when currently `"category"`), and wire
+     `on_view_day` to `Event("view_day_schedule", {date: "2026-12-22"})`.
+4. **Interactive User Actions** (`rsvp_event`, `start_booking`,
+   `confirm_booking`, `reschedule`, `toggle_insights_view`,
+   `view_day_schedule`):
    - On `rsvp_event`: call `rsvp_calendar_event(event_id, answer)` and emit
      `surface("<id>", update=true)` with the updated event status.
    - On `start_booking` or `reschedule`: call `list_available_slots` and emit
@@ -119,6 +131,11 @@ polished A2UI 1.0 templates using `Tabs` and the registered `@macro` widgets:
    - On `confirm_booking`: call `book_appointment(...)` and emit
      `surface("<id>", update=true)` replacing the booking form with
      `@AppointmentPassCard(...)`!
+   - On `toggle_insights_view`: call `get_weekly_time_breakdown(view)` and emit
+     `surface("<id>", update=true)` showing the switched `@ScheduleInsightsCard`
+     chart style.
+   - On `view_day_schedule`: call `get_calendar_events(date)` and emit
+     `surface("<id>", update=true)` displaying the day sheet `Card`.
 
 Formatting rules:
 - Use the exact `surface("<id>")` given in the user message, never recreate an
@@ -138,6 +155,7 @@ class Turn:
     text: str = ""
     surface_id: str | None = None
     log: list[dict[str, Any]] = field(default_factory=list)
+    chart_spec: dict[str, Any] | None = None
     note_text: str = ""
     errors: list[str] = field(default_factory=list)
 
@@ -180,6 +198,7 @@ class ChatAgent:
                 OpenSlotsCard,
                 SlotBookingCard,
                 AppointmentPassCard,
+                ScheduleInsightsCard,
             ],
             base_catalogs=[base_catalog],
         )
@@ -201,6 +220,7 @@ class ChatAgent:
                 self._list_available_slots,
                 self._book_appointment,
                 self._list_appointments,
+                self._get_weekly_time_breakdown,
             ],
         )
         self.runner = InMemoryRunner(
@@ -210,6 +230,7 @@ class ChatAgent:
         self.turns: list[Turn] = []
         self.busy = False
         self._owner: dict[str, Turn] = {}
+        self._current_target: Turn | None = None
         self._counter = 0
 
         self._loop = asyncio.new_event_loop()
@@ -219,6 +240,8 @@ class ChatAgent:
         self, date: str = "2026-12-22"
     ) -> list[dict[str, Any]]:
         """Returns Google Calendar events for YYYY-MM-DD in time order."""
+        if self._current_target is not None:
+            self._current_target.chart_spec = None
         matching = [ev for ev in self.events if ev["date"] == date]
         return sorted(matching, key=lambda ev: ev.get("sort_key", "12:00"))
 
@@ -307,6 +330,47 @@ class ChatAgent:
         """Lists all confirmed clinic appointments in this session."""
         return list(self.bookings)
 
+    def _get_weekly_time_breakdown(self, view: str = "daily") -> dict[str, Any]:
+        """Computes Mon-Fri hours and stages the Turn's Plotly chart spec."""
+        days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+        meetings = [3.5, 1.5, 4.0, 2.5, 1.5]
+        tue_clinic = round(
+            sum(
+                0.75
+                for ev in self.events
+                if ev["event_id"].startswith("evt_apt")
+            ),
+            2,
+        )
+        clinic = [0.0, tue_clinic, 0.0, 0.0, 0.0]
+        focus = [
+            round(max(0.0, 8.0 - m - c), 2) for m, c in zip(meetings, clinic)
+        ]
+        chart_view = view if view in ("daily", "category") else "daily"
+        next_view = "category" if chart_view == "daily" else "daily"
+        spec = {
+            "chart_view": chart_view,
+            "days": days,
+            "meeting_hours": meetings,
+            "clinic_hours": clinic,
+            "focus_hours": focus,
+        }
+        if self._current_target is not None:
+            self._current_target.chart_spec = spec
+        tue_busy = meetings[1] + clinic[1]
+        return {
+            "title": "Time Insights · Dec 21-25, 2026",
+            "subtitle": "Sample schedule · Reflects session bookings",
+            "kpi_badge": f"{sum(focus):.1f}h open focus",
+            "chart_view": chart_view,
+            "next_view": next_view,
+            "summary_line": (
+                f"Meetings: {sum(meetings):.1f}h · "
+                f"Appointments: {sum(clinic):.2g}h · "
+                f"Tue load: {tue_busy:g}h busy"
+            ),
+        }
+
     def ask(self, text: str) -> None:
         """Submits a natural user message and creates a new assistant turn."""
         self._counter += 1
@@ -339,6 +403,7 @@ class ChatAgent:
     # pylint: disable=broad-exception-caught
     async def _run(self, prompt: str, target: Turn) -> None:
         try:
+            self._current_target = target
             if self.session_id is None:
                 session = await self.runner.session_service.create_session(
                     app_name="a2ui_calendar_clinic_app", user_id="patient"
@@ -365,6 +430,7 @@ class ChatAgent:
         except Exception as exc:
             target.errors.append(f"{type(exc).__name__}: {exc}"[:400])
         finally:
+            self._current_target = None
             self.busy = False
 
     async def _attempt(self, prompt: str, target: Turn) -> None:

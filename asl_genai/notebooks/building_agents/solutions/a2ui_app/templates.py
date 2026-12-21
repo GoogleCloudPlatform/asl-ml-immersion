@@ -16,7 +16,129 @@
 from __future__ import annotations
 
 import a2ui.builder.v1_0 as b
+import plotly.graph_objects as go
 from a2ui.transformers.macros import macro
+
+
+def BuildWeeklyPlotlyFigure(
+    chart_view: str,
+    days: list[str],
+    meeting_hours: list[float],
+    clinic_hours: list[float],
+    focus_hours: list[float],
+) -> go.Figure:
+    """Builds an interactive Google-Calendar-styled Plotly figure."""
+    fig = go.Figure()
+
+    if chart_view == "category":
+        totals = [
+            ("Open Focus", sum(focus_hours), "#1A73E8"),
+            ("Meetings", sum(meeting_hours), "#5F6368"),
+            ("Appointments", sum(clinic_hours), "#34A853"),
+        ]
+        grand = max(sum(val for _, val, _ in totals), 0.1)
+        labels = [item[0] for item in totals][::-1]
+        values = [round(item[1], 2) for item in totals][::-1]
+        colors = [item[2] for item in totals][::-1]
+        text_labels = [
+            f"{val:.1f}h ({100.0 * val / grand:.0f}%)" for val in values
+        ]
+        fig.add_trace(
+            go.Bar(
+                x=values,
+                y=labels,
+                orientation="h",
+                marker={"color": colors},
+                text=text_labels,
+                textposition="outside",
+                hovertemplate="<b>%{y}</b>: %{x:.2g}h<extra></extra>",
+            )
+        )
+        fig.update_layout(
+            title="Weekly Hours by Category",
+            xaxis={
+                "title": "Hours This Week",
+                "range": [0, max(values + [1.0]) * 1.28],
+                "gridcolor": "#ECEFF1",
+            },
+            yaxis={"title": ""},
+            showlegend=False,
+            height=265,
+            margin={"l": 16, "r": 24, "t": 44, "b": 36},
+        )
+    else:
+        busy = [m + c for m, c in zip(meeting_hours, clinic_hours)]
+        fig.add_trace(
+            go.Bar(
+                name="Meetings",
+                x=days,
+                y=meeting_hours,
+                marker={"color": "#1A73E8"},
+                hovertemplate=(
+                    "<b>%{x} · Meetings</b>: %{y:.2g}h<extra></extra>"
+                ),
+            )
+        )
+        fig.add_trace(
+            go.Bar(
+                name="Appointments",
+                x=days,
+                y=clinic_hours,
+                marker={"color": "#34A853"},
+                hovertemplate=(
+                    "<b>%{x} · Appointments</b>: %{y:.2g}h<extra></extra>"
+                ),
+            )
+        )
+        fig.add_trace(
+            go.Bar(
+                name="Focus Time",
+                x=days,
+                y=focus_hours,
+                marker={
+                    "color": "#D2E3FC",
+                    "line": {"color": "#AECBFA", "width": 1},
+                },
+                hovertemplate=(
+                    "<b>%{x} · Open Focus</b>: %{y:.2g}h<extra></extra>"
+                ),
+            )
+        )
+        fig.add_hline(y=8.0, line_dash="dash", line_color="#DADCE0")
+        for day, b_val, f_val in zip(days, busy, focus_hours):
+            fig.add_annotation(
+                x=day,
+                y=b_val + f_val + 0.35,
+                text=f"{b_val:g}h busy",
+                showarrow=False,
+                font={"size": 11, "color": "#5F6368"},
+            )
+        fig.update_layout(
+            title="Daily Schedule Load vs. Focus Time",
+            barmode="stack",
+            xaxis={"title": ""},
+            yaxis={
+                "title": "Hours / Day",
+                "range": [0, 9.4],
+                "gridcolor": "#ECEFF1",
+            },
+            legend={
+                "orientation": "h",
+                "yanchor": "bottom",
+                "y": 1.02,
+                "xanchor": "left",
+                "x": 0.0,
+            },
+            height=300,
+            margin={"l": 16, "r": 16, "t": 68, "b": 28},
+        )
+
+    fig.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font={"color": "#202124", "size": 12},
+    )
+    return fig
 
 
 @macro
@@ -196,7 +318,7 @@ def SlotBookingCard(
                     ],
                 ),
                 b.CheckBox(
-                    label="Add to my Google Calendar & send reminder",
+                    label="Add to my schedule (session demo)",
                     value=add_to_calendar,
                 ),
                 b.Row(
@@ -314,6 +436,65 @@ def AppointmentPassCard(
                         b.Button(
                             child=b.Text(text="Reschedule"),
                             action=on_reschedule,
+                            variant="primary",
+                        ),
+                    ],
+                ),
+            ]
+        )
+    )
+
+
+@macro
+def ScheduleInsightsCard(
+    title: str,
+    subtitle: str,
+    kpi_badge: str,
+    chart_view: str,
+    summary_line: str,
+    on_switch_view: b.Action,
+    on_view_day: b.Action,
+) -> b.Card:
+    """A2UI summary card paired with an interactive Plotly chart.
+
+    Args:
+        title: Insights header, e.g. 'Time Insights · Dec 21-25, 2026'.
+        subtitle: Concise note covering sample week or booked appointments.
+        kpi_badge: Summary metric badge, e.g. '26.2h open focus'.
+        chart_view: Active Plotly chart view, either 'daily' or 'category'.
+        summary_line: One-line summary of busy vs. focus hours.
+        on_switch_view: Action triggered to toggle the Plotly chart view.
+        on_view_day: Action triggered to inspect Tuesday's detailed agenda.
+    """
+    switch_label = (
+        "View Daily Bars" if chart_view == "category" else "View Category Split"
+    )
+    return b.Card(
+        child=b.Column(
+            children=[
+                b.Row(
+                    justify="spaceBetween",
+                    align="center",
+                    children=[
+                        b.Text(text=f"**{title}**", variant="body"),
+                        b.Text(text=kpi_badge, variant="caption"),
+                    ],
+                ),
+                b.Text(text=subtitle, variant="caption"),
+                b.Divider(axis="horizontal"),
+                b.Text(text=summary_line, variant="body"),
+                b.Row(
+                    justify="spaceBetween",
+                    align="center",
+                    children=[
+                        b.Button(
+                            child=b.Text(text=switch_label),
+                            action=on_switch_view,
+                            variant="default",
+                        ),
+                        b.Button(
+                            child=b.Text(text="Inspect Tue Schedule"),
+                            action=on_view_day,
                             variant="primary",
                         ),
                     ],

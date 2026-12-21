@@ -2,6 +2,7 @@
 
 # Google & Google Cloud Libraries
 google-adk[gcp,mcp,a2a]==2.15.1
+a2ui-agent-sdk>=0.14.1,<0.15.0
 google-auth[requests]>=2.63.1,<3.0.0
 google-api-core>=2.44.0,<3.0.0
 google-cloud-storage>=3.17.2,<4.0.0
@@ -48,6 +49,8 @@ ipywidgets>=8.1.9,<9.0.0
 db-dtypes>=1.9.0,<2.0.0
 fire>=0.7.1,<1.0.0
 fastapi>=0.165.0,<1.0.0
+streamlit>=1.59.0,<2.0.0
+streamlit-a2ui>=0.1.0,<0.2.0
 scipy>=1.18.1,<2.0.0
 pillow>=13.0.0,<14.0.0
 plotly>=7.2.0,<8.0.0

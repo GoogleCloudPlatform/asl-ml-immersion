@@ -3,6 +3,7 @@
 # Google & Google Cloud Libraries
 google-adk[gcp,mcp,a2a]==2.15.1
 a2ui-agent-sdk>=0.14.1,<0.15.0
+a2ui-adk>=0.5.0,<0.6.0
 google-auth[requests]>=2.63.1,<3.0.0
 google-api-core>=2.44.0,<3.0.0
 google-cloud-storage>=3.17.2,<4.0.0

@@ -15,9 +15,25 @@
 
 from __future__ import annotations
 
-import a2ui.builder.v1_0 as b
-import plotly.graph_objects as go
+from a2ui.builder.v1_0 import (
+    Action,
+    Button,
+    Card,
+    CheckBox,
+    ChoicePicker,
+    ChoicePickerOption,
+    Column,
+    Divider,
+    DynamicBoolean,
+    DynamicString,
+    DynamicStringList,
+    Modal,
+    Row,
+    Text,
+    TextField,
+)
 from a2ui.transformers.macros import macro
+from plotly.graph_objects import Bar, Figure
 
 
 def BuildWeeklyPlotlyFigure(
@@ -26,9 +42,9 @@ def BuildWeeklyPlotlyFigure(
     meeting_hours: list[float],
     clinic_hours: list[float],
     focus_hours: list[float],
-) -> go.Figure:
+) -> Figure:
     """Builds an interactive Google-Calendar-styled Plotly figure."""
-    fig = go.Figure()
+    fig = Figure()
 
     if chart_view == "category":
         totals = [
@@ -44,7 +60,7 @@ def BuildWeeklyPlotlyFigure(
             f"{val:.1f}h ({100.0 * val / grand:.0f}%)" for val in values
         ]
         fig.add_trace(
-            go.Bar(
+            Bar(
                 x=values,
                 y=labels,
                 orientation="h",
@@ -69,7 +85,7 @@ def BuildWeeklyPlotlyFigure(
     else:
         busy = [m + c for m, c in zip(meeting_hours, clinic_hours)]
         fig.add_trace(
-            go.Bar(
+            Bar(
                 name="Meetings",
                 x=days,
                 y=meeting_hours,
@@ -80,7 +96,7 @@ def BuildWeeklyPlotlyFigure(
             )
         )
         fig.add_trace(
-            go.Bar(
+            Bar(
                 name="Appointments",
                 x=days,
                 y=clinic_hours,
@@ -91,7 +107,7 @@ def BuildWeeklyPlotlyFigure(
             )
         )
         fig.add_trace(
-            go.Bar(
+            Bar(
                 name="Focus Time",
                 x=days,
                 y=focus_hours,
@@ -146,10 +162,10 @@ def CalendarEventRow(
     time_and_title: str,
     location_and_guests: str,
     rsvp_status: str,
-    on_yes: b.Action,
-    on_maybe: b.Action,
-    on_no: b.Action,
-) -> b.Column:
+    on_yes: Action,
+    on_maybe: Action,
+    on_no: Action,
+) -> Column:
     """Compact Google Calendar agenda row with inline Yes/Maybe/No RSVP.
 
     Args:
@@ -161,38 +177,38 @@ def CalendarEventRow(
         on_maybe: Action triggered when user taps Maybe.
         on_no: Action triggered when user taps No.
     """
-    return b.Column(
+    return Column(
         children=[
-            b.Row(
+            Row(
                 justify="spaceBetween",
                 align="center",
                 children=[
-                    b.Text(text=f"**{time_and_title}**", variant="body"),
-                    b.Text(text=rsvp_status, variant="caption"),
+                    Text(text=f"**{time_and_title}**", variant="body"),
+                    Text(text=rsvp_status, variant="caption"),
                 ],
             ),
-            b.Text(text=location_and_guests, variant="caption"),
-            b.Row(
+            Text(text=location_and_guests, variant="caption"),
+            Row(
                 justify="spaceBetween",
                 align="center",
                 children=[
-                    b.Text(text="Going?", variant="caption"),
-                    b.Row(
+                    Text(text="Going?", variant="caption"),
+                    Row(
                         justify="end",
                         align="center",
                         children=[
-                            b.Button(
-                                child=b.Text(text="Yes"),
+                            Button(
+                                child=Text(text="Yes"),
                                 action=on_yes,
                                 variant="primary",
                             ),
-                            b.Button(
-                                child=b.Text(text="Maybe"),
+                            Button(
+                                child=Text(text="Maybe"),
                                 action=on_maybe,
                                 variant="default",
                             ),
-                            b.Button(
-                                child=b.Text(text="No"),
+                            Button(
+                                child=Text(text="No"),
                                 action=on_no,
                                 variant="borderless",
                             ),
@@ -209,8 +225,8 @@ def OpenSlotsCard(
     specialty: str,
     provider_and_suite: str,
     conflict_free_times: str,
-    on_book_now: b.Action,
-) -> b.Card:
+    on_book_now: Action,
+) -> Card:
     """Clinic availability card highlighting conflict-free appointment windows.
 
     Args:
@@ -219,29 +235,29 @@ def OpenSlotsCard(
         conflict_free_times: Summary of open non-overlapping time windows.
         on_book_now: Action triggered when user taps Book This Visit.
     """
-    return b.Card(
-        child=b.Column(
+    return Card(
+        child=Column(
             children=[
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Text(text=f"**{specialty}**", variant="body"),
-                        b.Text(text="Conflict-free slots", variant="caption"),
+                        Text(text=f"**{specialty}**", variant="body"),
+                        Text(text="Conflict-free slots", variant="caption"),
                     ],
                 ),
-                b.Text(text=provider_and_suite, variant="caption"),
-                b.Divider(axis="horizontal"),
-                b.Text(
+                Text(text=provider_and_suite, variant="caption"),
+                Divider(axis="horizontal"),
+                Text(
                     text=f"Open windows: {conflict_free_times}",
                     variant="body",
                 ),
-                b.Row(
+                Row(
                     justify="end",
                     align="center",
                     children=[
-                        b.Button(
-                            child=b.Text(text="Book This Visit"),
+                        Button(
+                            child=Text(text="Book This Visit"),
                             action=on_book_now,
                             variant="primary",
                         ),
@@ -257,13 +273,13 @@ def SlotBookingCard(
     specialty: str,
     provider_info: str,
     slot_options: list[str],
-    selected_slot: b.DynamicStringList,
-    patient_name: b.DynamicString,
-    visit_notes: b.DynamicString,
-    add_to_calendar: b.DynamicBoolean,
-    on_confirm: b.Action,
-    on_cancel: b.Action,
-) -> b.Card:
+    selected_slot: DynamicStringList,
+    patient_name: DynamicString,
+    visit_notes: DynamicString,
+    add_to_calendar: DynamicBoolean,
+    on_confirm: Action,
+    on_cancel: Action,
+) -> Card:
     """Interactive appointment slot picker and patient intake booking card.
 
     Args:
@@ -279,37 +295,37 @@ def SlotBookingCard(
         on_cancel: Action triggered when user clicks Cancel.
     """
     options = [
-        b.ChoicePickerOption(label=slot, value=slot) for slot in slot_options
+        ChoicePickerOption(label=slot, value=slot) for slot in slot_options
     ]
-    return b.Card(
-        child=b.Column(
+    return Card(
+        child=Column(
             children=[
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Text(text=f"**Book · {specialty}**", variant="body"),
-                        b.Text(text="45 min · Open", variant="caption"),
+                        Text(text=f"**Book · {specialty}**", variant="body"),
+                        Text(text="45 min · Open", variant="caption"),
                     ],
                 ),
-                b.Text(text=provider_info, variant="caption"),
-                b.Divider(axis="horizontal"),
-                b.ChoicePicker(
+                Text(text=provider_info, variant="caption"),
+                Divider(axis="horizontal"),
+                ChoicePicker(
                     label="Choose an open time",
                     variant="mutuallyExclusive",
                     display_style="chips",
                     options=options,
                     value=selected_slot,
                 ),
-                b.Row(
+                Row(
                     children=[
-                        b.TextField(
+                        TextField(
                             label="Patient Name",
                             value=patient_name,
                             placeholder="Alex Rivera",
                             weight=1,
                         ),
-                        b.TextField(
+                        TextField(
                             label="Visit Notes",
                             value=visit_notes,
                             placeholder="Routine checkup",
@@ -317,21 +333,21 @@ def SlotBookingCard(
                         ),
                     ],
                 ),
-                b.CheckBox(
+                CheckBox(
                     label="Add to my schedule (session demo)",
                     value=add_to_calendar,
                 ),
-                b.Row(
+                Row(
                     justify="end",
                     align="center",
                     children=[
-                        b.Button(
-                            child=b.Text(text="Cancel"),
+                        Button(
+                            child=Text(text="Cancel"),
                             action=on_cancel,
                             variant="borderless",
                         ),
-                        b.Button(
-                            child=b.Text(text="Confirm Booking"),
+                        Button(
+                            child=Text(text="Confirm Booking"),
                             action=on_confirm,
                             variant="primary",
                         ),
@@ -351,8 +367,8 @@ def AppointmentPassCard(
     date_time: str,
     location: str,
     prep_notes: str,
-    on_reschedule: b.Action,
-) -> b.Card:
+    on_reschedule: Action,
+) -> Card:
     """Confirmed appointment pass with a Prep & Directions modal dialog.
 
     Args:
@@ -365,76 +381,76 @@ def AppointmentPassCard(
         prep_notes: Pre-visit checklist shown inside the modal popup.
         on_reschedule: Action triggered when user taps Reschedule.
     """
-    return b.Card(
-        child=b.Column(
+    return Card(
+        child=Column(
             children=[
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Text(
+                        Text(
                             text=f"**Confirmed · {specialty}**", variant="body"
                         ),
-                        b.Text(text=confirmation_id, variant="caption"),
+                        Text(text=confirmation_id, variant="caption"),
                     ],
                 ),
-                b.Divider(axis="horizontal"),
-                b.Row(
+                Divider(axis="horizontal"),
+                Row(
                     justify="spaceBetween",
                     children=[
-                        b.Text(
+                        Text(
                             text=f"Patient: {patient_name}",
                             variant="body",
                             weight=1,
                         ),
-                        b.Text(
+                        Text(
                             text=f"Provider: {provider}",
                             variant="body",
                             weight=1,
                         ),
                     ],
                 ),
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     children=[
-                        b.Text(
+                        Text(
                             text=f"When: {date_time}",
                             variant="caption",
                             weight=1,
                         ),
-                        b.Text(
+                        Text(
                             text=f"Where: {location}",
                             variant="caption",
                             weight=1,
                         ),
                     ],
                 ),
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Modal(
-                            trigger=b.Text(
+                        Modal(
+                            trigger=Text(
                                 text="**Prep & Directions ›**",
                                 variant="body",
                             ),
-                            content=b.Column(
+                            content=Column(
                                 children=[
-                                    b.Text(
+                                    Text(
                                         text=(
                                             "**Visit Checklist · "
                                             f"{confirmation_id}**"
                                         ),
                                         variant="body",
                                     ),
-                                    b.Divider(axis="horizontal"),
-                                    b.Text(text=location, variant="body"),
-                                    b.Text(text=prep_notes, variant="caption"),
+                                    Divider(axis="horizontal"),
+                                    Text(text=location, variant="body"),
+                                    Text(text=prep_notes, variant="caption"),
                                 ]
                             ),
                         ),
-                        b.Button(
-                            child=b.Text(text="Reschedule"),
+                        Button(
+                            child=Text(text="Reschedule"),
                             action=on_reschedule,
                             variant="primary",
                         ),
@@ -452,9 +468,9 @@ def ScheduleInsightsCard(
     kpi_badge: str,
     chart_view: str,
     summary_line: str,
-    on_switch_view: b.Action,
-    on_view_day: b.Action,
-) -> b.Card:
+    on_switch_view: Action,
+    on_view_day: Action,
+) -> Card:
     """A2UI summary card paired with an interactive Plotly chart.
 
     Args:
@@ -469,31 +485,31 @@ def ScheduleInsightsCard(
     switch_label = (
         "View Daily Bars" if chart_view == "category" else "View Category Split"
     )
-    return b.Card(
-        child=b.Column(
+    return Card(
+        child=Column(
             children=[
-                b.Row(
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Text(text=f"**{title}**", variant="body"),
-                        b.Text(text=kpi_badge, variant="caption"),
+                        Text(text=f"**{title}**", variant="body"),
+                        Text(text=kpi_badge, variant="caption"),
                     ],
                 ),
-                b.Text(text=subtitle, variant="caption"),
-                b.Divider(axis="horizontal"),
-                b.Text(text=summary_line, variant="body"),
-                b.Row(
+                Text(text=subtitle, variant="caption"),
+                Divider(axis="horizontal"),
+                Text(text=summary_line, variant="body"),
+                Row(
                     justify="spaceBetween",
                     align="center",
                     children=[
-                        b.Button(
-                            child=b.Text(text=switch_label),
+                        Button(
+                            child=Text(text=switch_label),
                             action=on_switch_view,
                             variant="default",
                         ),
-                        b.Button(
-                            child=b.Text(text="Inspect Tue Schedule"),
+                        Button(
+                            child=Text(text="Inspect Tue Schedule"),
                             action=on_view_day,
                             variant="primary",
                         ),

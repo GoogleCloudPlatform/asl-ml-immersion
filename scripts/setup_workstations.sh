@@ -42,7 +42,7 @@ echo "API Enabled."
 # 2. Get Project Number to construct the Default Service Account email
 echo "----------------------------------------------------------------"
 echo "Step 2: Retrieving Default Compute Service Account..."
-PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format="value(projectNumber)")
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")
 DEFAULT_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 
 echo "Targeting Service Account: $DEFAULT_SA"
@@ -51,24 +51,27 @@ echo "Targeting Service Account: $DEFAULT_SA"
 # INFRASTRUCTURE CREATION
 # ==============================================================================
 
+FULL_NETWORK_PATH="projects/${PROJECT_ID}/global/networks/${NETWORK}"
+FULL_SUBNET_PATH="projects/${PROJECT_ID}/regions/${REGION}/subnetworks/${SUBNET}"
+
 # 3. Create Workstation Cluster
 echo "----------------------------------------------------------------"
 echo "Step 3: Checking/Creating Workstation Cluster '$CLUSTER_NAME'..."
 
-if gcloud workstations clusters describe $CLUSTER_NAME --region=$REGION > /dev/null 2>&1; then
+if gcloud workstations clusters describe "$CLUSTER_NAME" --region="$REGION" > /dev/null 2>&1; then
     echo "Cluster '$CLUSTER_NAME' already exists. Skipping creation."
 else
     echo "Creating cluster... (This takes ~20 minutes)"
-    gcloud workstations clusters create $CLUSTER_NAME \
-        --region=$REGION \
-        --network=$FULL_NETWORK_PATH \
-        --subnetwork=$FULL_SUBNET_PATH \
+    gcloud workstations clusters create "$CLUSTER_NAME" \
+        --region="$REGION" \
+        --network="$FULL_NETWORK_PATH" \
+        --subnetwork="$FULL_SUBNET_PATH" \
         --quiet
 fi
 
 # Wait for cluster to be ready
 echo "Waiting for cluster to be in READY state..."
-while [[ $(gcloud workstations clusters describe $CLUSTER_NAME --region=$REGION --format="value(reconciling)") == "true" ]]; do
+while [[ $(gcloud workstations clusters describe "$CLUSTER_NAME" --region="$REGION" --format="value(reconciling)") == "true" ]]; do
     sleep 10
     echo -n "."
 done
@@ -81,24 +84,24 @@ echo "Step 4: Creating Workstation Configuration '$CONFIG_NAME'..."
 # IMAGE_URI remains the same
 IMAGE_URI="$REGION-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
 
-if gcloud workstations configs describe $CONFIG_NAME --region=$REGION --cluster=$CLUSTER_NAME > /dev/null 2>&1; then
+if gcloud workstations configs describe "$CONFIG_NAME" --region="$REGION" --cluster="$CLUSTER_NAME" > /dev/null 2>&1; then
     echo "Configuration '$CONFIG_NAME' already exists. Skipping."
 else
-    GPU_ARGS=""
+    GPU_ARGS=()
     if [ "$ENABLE_GPU" == "true" ]; then
-        GPU_ARGS="--accelerator-type=nvidia-tesla-t4 --accelerator-count=1"
+        GPU_ARGS=(--accelerator-type=nvidia-tesla-t4 --accelerator-count=1)
     fi
 
-    gcloud workstations configs create $CONFIG_NAME \
-        --region=$REGION \
-        --cluster=$CLUSTER_NAME \
+    gcloud workstations configs create "$CONFIG_NAME" \
+        --region="$REGION" \
+        --cluster="$CLUSTER_NAME" \
         --machine-type="$MACHINE_TYPE" \
         --container-custom-image="$IMAGE_URI" \
         --service-account="$DEFAULT_SA" \
         --service-account-scopes="https://www.googleapis.com/auth/cloud-platform" \
         --idle-timeout=0 \
         --running-timeout=0 \
-        $GPU_ARGS \
+        "${GPU_ARGS[@]}" \
         --quiet
     echo "Configuration created."
 fi
@@ -107,13 +110,13 @@ fi
 echo "----------------------------------------------------------------"
 echo "Step 5: Creating Workstation Instance '$WORKSTATION_NAME'..."
 
-if gcloud workstations describe $WORKSTATION_NAME --region=$REGION --cluster=$CLUSTER_NAME --config=$CONFIG_NAME > /dev/null 2>&1; then
+if gcloud workstations describe "$WORKSTATION_NAME" --region="$REGION" --cluster="$CLUSTER_NAME" --config="$CONFIG_NAME" > /dev/null 2>&1; then
     echo "Workstation '$WORKSTATION_NAME' already exists."
 else
-    gcloud workstations create $WORKSTATION_NAME \
-        --region=$REGION \
-        --cluster=$CLUSTER_NAME \
-        --config=$CONFIG_NAME \
+    gcloud workstations create "$WORKSTATION_NAME" \
+        --region="$REGION" \
+        --cluster="$CLUSTER_NAME" \
+        --config="$CONFIG_NAME" \
         --quiet
     echo "Workstation created."
 fi
@@ -121,10 +124,10 @@ fi
 # 6. Start the Workstation
 echo "----------------------------------------------------------------"
 echo "Step 6: Spinning up (Starting) the Workstation..."
-gcloud workstations start $WORKSTATION_NAME \
-    --region=$REGION \
-    --cluster=$CLUSTER_NAME \
-    --config=$CONFIG_NAME
+gcloud workstations start "$WORKSTATION_NAME" \
+    --region="$REGION" \
+    --cluster="$CLUSTER_NAME" \
+    --config="$CONFIG_NAME"
 
 echo "================================================================"
 echo "✅ Workstation '$WORKSTATION_NAME' is running!"

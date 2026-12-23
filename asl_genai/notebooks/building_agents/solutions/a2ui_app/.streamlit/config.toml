@@ -1,0 +1,7 @@
+[theme]
+primaryColor = "#1A73E8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F8F9FA"
+textColor = "#202124"
+borderColor = "#DADCE0"
+baseRadius = "large"

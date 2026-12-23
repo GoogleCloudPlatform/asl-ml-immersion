@@ -55,9 +55,6 @@ FULL_NETWORK_PATH="projects/${PROJECT_ID}/global/networks/${NETWORK}"
 FULL_SUBNET_PATH="projects/${PROJECT_ID}/regions/${REGION}/subnetworks/${SUBNET}"
 
 # 3. Create Workstation Cluster
-# Note: Customer-owned projects enforcing constraints/workstations.managed.disablePublicClusters
-# reject public clusters. Those environments require --enable-private-endpoint plus Private
-# Service Connect (PSC) and VPC connectivity setup.
 echo "----------------------------------------------------------------"
 echo "Step 3: Checking/Creating Workstation Cluster '$CLUSTER_NAME'..."
 
@@ -81,9 +78,6 @@ done
 echo " Cluster is Ready."
 
 # 4. Create Workstation Configuration
-# Note: Optional boost automatic failover (--boost-config=...,enable-automatic-failover=true
-# with a different machine family, e.g., n2-standard-4 for e2-standard-4) is omitted by default
-# to preserve compatibility with older gcloud CLI versions and avoid unexpected failover costs.
 echo "----------------------------------------------------------------"
 echo "Step 4: Creating Workstation Configuration '$CONFIG_NAME'..."
 

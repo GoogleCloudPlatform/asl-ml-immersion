@@ -2,7 +2,7 @@ MACHINE_NAME=a100-notebook
 ZONE=us-central1-a
 MACHINE_TYPE=a2-highgpu-1g
 IMAGE_PROJECT=cloud-notebooks-managed
-IMAGE_FAMILY=workbench-instances
+IMAGE_FAMILY=workbench-instances-2603
 DISC_TYPE=PD_STANDARD
 
 while ! gcloud workbench instances create $MACHINE_NAME \

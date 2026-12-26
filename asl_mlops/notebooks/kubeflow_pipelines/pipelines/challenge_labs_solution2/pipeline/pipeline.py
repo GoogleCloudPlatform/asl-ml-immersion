@@ -14,6 +14,7 @@
 # pylint: disable=line-too-long
 
 """Kubeflow Covertype Pipeline."""
+
 import os
 
 from google.cloud.aiplatform import hyperparameter_tuning as hpt
@@ -159,7 +160,9 @@ def create_pipeline():
     )
 
     bq_source_uri = f"bq://{PROJECT_ID}.covertype_dataset.validation"
-    bq_destination = f"bq://{PROJECT_ID}.covertype_dataset.batch_predict"
+    bq_destination = (
+        f"bq://{PROJECT_ID}.covertype_dataset.batch_prediction_result"
+    )
 
     batch_predict_op = ModelBatchPredictOp(  # pylint: disable=unused-variable
         project=PROJECT_ID,

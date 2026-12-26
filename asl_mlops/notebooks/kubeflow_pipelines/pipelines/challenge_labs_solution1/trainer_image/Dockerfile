@@ -1,5 +1,6 @@
-FROM us-docker.pkg.dev/vertex-ai/training/sklearn-cpu.1-0
-RUN pip install -U fire cloudml-hypertune scikit-learn==1.2.2
+FROM python:3.12-slim
+RUN pip install --no-cache-dir \
+    "scikit-learn==1.6.*" "numpy<2" pandas gcsfs fire cloudml-hypertune
 WORKDIR /app
 COPY train.py .
 

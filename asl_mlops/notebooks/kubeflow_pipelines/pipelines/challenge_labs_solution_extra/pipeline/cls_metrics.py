@@ -20,8 +20,7 @@ from kfp.dsl import ClassificationMetrics, Input, Output, component
 @component(
     base_image="python:3.12",
     packages_to_install=[
-        "numpy>=1.26.0,<2.0.0",
-        "scikit-learn==1.2.2",
+        "scikit-learn==1.6.*",
         "google-cloud-pipeline-components==2.22.0",
         "google-cloud-bigquery",
         "db-dtypes",

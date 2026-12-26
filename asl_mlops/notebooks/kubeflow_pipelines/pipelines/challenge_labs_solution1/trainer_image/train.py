@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """Covertype Classifier trainer script."""
+
 import os
 import pickle
-import subprocess
-import sys
 
 import fire
+import gcsfs
 import hypertune
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -90,10 +90,11 @@ def train_evaluate(
     if not hptune:
         with open(MODEL_FILENAME, "wb") as model_file:
             pickle.dump(pipeline, model_file)
-        subprocess.check_call(
-            ["gsutil", "cp", MODEL_FILENAME, AIP_MODEL_DIR], stderr=sys.stdout
-        )
-        print(f"Saved model in: {AIP_MODEL_DIR}")
+        model_dir = AIP_MODEL_DIR.rstrip("/")
+        gcs_model_path = f"{model_dir}/{MODEL_FILENAME}"
+        fs = gcsfs.GCSFileSystem()
+        fs.put(MODEL_FILENAME, gcs_model_path)
+        print(f"Saved model in: {gcs_model_path}")
 
 
 if __name__ == "__main__":

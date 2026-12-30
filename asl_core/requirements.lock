@@ -20,8 +20,6 @@ aiohttp==3.13.5
     # via gcsfs
 aiosignal==1.4.0
     # via aiohttp
-annotated-doc==0.0.4
-    # via fastapi
 annotated-types==0.7.0
     # via pydantic
 annoy==1.17.3
@@ -30,7 +28,6 @@ anyio==4.13.0
     # via
     #   google-genai
     #   httpx
-    #   starlette
 apache-beam==2.65.0
     # via -r asl_core/requirements.txt
 array-record==0.8.3
@@ -87,6 +84,8 @@ decorator==5.2.1
     # via
     #   gcsfs
     #   ipython
+defusedxml==0.7.1
+    # via nltk
 dill==0.3.1.1
     # via apache-beam
 distro==1.9.0
@@ -110,8 +109,6 @@ etils==1.14.0
     #   tensorflow-datasets
 executing==2.2.1
     # via stack-data
-fastapi==0.136.1
-    # via -r asl_core/requirements.txt
 fastavro==1.12.2
     # via apache-beam
 fasteners==0.20
@@ -130,14 +127,14 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
-fsspec==2025.12.0
+fsspec==2026.9.0
     # via
     #   -r asl_core/requirements.txt
     #   etils
     #   gcsfs
 gast==0.7.0
     # via tensorflow
-gcsfs==2025.12.0
+gcsfs==2026.10.2
     # via -r asl_core/requirements.txt
 google-api-core==2.30.3
     # via
@@ -389,7 +386,7 @@ kagglehub==1.0.1
     # via keras-hub
 kagglesdk==0.1.23
     # via kagglehub
-keras==3.12.0
+keras==3.12.4
     # via
     #   -r asl_core/requirements.txt
     #   keras-hub
@@ -456,8 +453,10 @@ nest-asyncio==1.6.0
     # via ipykernel
 networkx==3.6.1
     # via scikit-image
-nltk==3.9.4
-    # via rouge-score
+nltk==3.10.4
+    # via
+    #   -r asl_core/requirements.txt
+    #   rouge-score
 numba==0.65.1
     # via shap
 numpy==1.26.4
@@ -586,8 +585,9 @@ parso==0.8.7
     # via jedi
 pexpect==4.9.0
     # via ipython
-pillow==12.2.0
+pillow==13.0.0
     # via
+    #   -r asl_core/requirements.txt
     #   imageio
     #   lit-nlp
     #   matplotlib
@@ -687,7 +687,6 @@ pycparser==3.0
     # via cffi
 pydantic==2.13.4
     # via
-    #   fastapi
     #   google-cloud-aiplatform
     #   google-genai
 pydantic-core==2.46.4
@@ -828,8 +827,6 @@ sqlparse==0.5.5
     # via google-cloud-spanner
 stack-data==0.6.3
     # via ipython
-starlette==1.0.0
-    # via fastapi
 tabulate==0.10.0
     # via
     #   pandas
@@ -895,7 +892,6 @@ typing-extensions==4.15.0
     #   anyio
     #   apache-beam
     #   etils
-    #   fastapi
     #   google-cloud-aiplatform
     #   google-genai
     #   opentelemetry-api
@@ -907,13 +903,10 @@ typing-extensions==4.15.0
     #   pydantic-core
     #   referencing
     #   simple-parsing
-    #   starlette
     #   tensorflow
     #   typing-inspection
 typing-inspection==0.4.2
-    # via
-    #   fastapi
-    #   pydantic
+    # via pydantic
 urllib3==2.7.0
     # via requests
 wcwidth==0.7.0

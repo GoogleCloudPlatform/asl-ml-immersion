@@ -2,12 +2,10 @@
 
 # Machine Learning Frameworks
 scikit-learn==1.7.2
-torch==2.3.1
-torchtext==0.18.0
-torch-model-archiver==0.10.0
+torch>=2.10
+torch-model-archiver>=0.10.0
 
 # MLOps
-kubernetes==17.17.0
 kfp==2.15.2
 google-cloud-pipeline-components==2.22.0
 
@@ -16,17 +14,14 @@ google-api-core
 google-cloud-storage
 google-cloud-aiplatform
 google-cloud-bigquery
+google-cloud-bigquery-storage
 cloudml-hypertune
-apache-beam[gcp]>=2.72.0
+apache-beam[gcp]>=2.78.0
 google-auth==2.52.0
 
 # Utilities
-setuptools<82
 ipykernel
 ipywidgets
 db-dtypes
 fire
-fastapi
-fsspec
-gcsfs
-tqdm
+gcsfs>=2026.7.0

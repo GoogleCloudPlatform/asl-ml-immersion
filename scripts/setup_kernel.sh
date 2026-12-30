@@ -49,10 +49,6 @@ else
     uv pip install -p "$VENV_PYTHON" pip -r requirements.txt -e .
 fi
 
-if [ -f "requirements-without-deps.txt" ]; then
-    uv pip install -p "$VENV_PYTHON" -U --no-deps -r requirements-without-deps.txt
-fi
-
 # 3. Register Kernel
 echo "Registering Jupyter Kernel '$DISPLAY_NAME'..."
 

@@ -74,6 +74,16 @@ gcloud services enable \
   mapstools.googleapis.com
 
 
+# Ensure Dataflow service agent exists and has its required role
+gcloud beta services identity create \
+    --service=dataflow.googleapis.com \
+    --project=$PROJECT_ID
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member serviceAccount:service-$PROJECT_NUMBER@dataflow-service-producer-prod.iam.gserviceaccount.com \
+    --role roles/dataflow.serviceAgent
+
+
 # Setup Artifact Registry
 if ! gcloud artifacts repositories describe $ARTIFACT_REG_REPO \
        --location=$MULTIREGION > /dev/null 2>&1; then
